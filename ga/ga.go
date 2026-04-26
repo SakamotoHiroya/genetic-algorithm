@@ -1,7 +1,6 @@
 package ga
 
 import (
-	"fmt"
 	"sort"
 )
 
@@ -24,14 +23,30 @@ type GA struct {
 	objective ObjectiveFunc
 }
 
+type GenerationResult struct {
+	Generation int
+	Population []Individual
+}
+
+type Result struct {
+	Best    Individual
+	History []GenerationResult
+}
+
 func New(cfg Config, r RandomGenerator, obj ObjectiveFunc) *GA {
 	return &GA{cfg: cfg, rand: r, objective: obj}
 }
 
-func (ga *GA) Run() Individual {
+func (ga *GA) Run() Result {
 	pop := ga.initPopulation()
 	ga.evaluate(pop)
-	printPopulation(0, pop)
+
+	history := []GenerationResult{
+		{
+			Generation: 0,
+			Population: copyPopulation(pop),
+		},
+	}
 
 	for generation := 0; generation < ga.cfg.Generations; generation++ {
 		parents := make([]Individual, 0, ga.cfg.PopulationSize)
@@ -57,14 +72,21 @@ func (ga *GA) Run() Individual {
 
 		ga.evaluate(next)
 		pop = next
-		printPopulation(generation+1, pop)
+
+		history = append(history, GenerationResult{
+			Generation: generation + 1,
+			Population: copyPopulation(pop),
+		})
 	}
 
 	sort.Slice(pop, func(i, j int) bool {
 		return pop[i].Fitness > pop[j].Fitness
 	})
 
-	return pop[0]
+	return Result{
+		Best:    pop[0],
+		History: history,
+	}
 }
 
 func (ga *GA) initPopulation() []Individual {
@@ -154,9 +176,15 @@ func copyGenes(src []int) []int {
 	return dst
 }
 
-func printPopulation(generation int, pop []Individual) {
-	fmt.Printf("Generation %d\n", generation)
-	for i, ind := range pop {
-		fmt.Printf("  Individual %d: Genes=%v Fitness=%d\n", i, ind.Genes, ind.Fitness)
+func copyPopulation(src []Individual) []Individual {
+	dst := make([]Individual, len(src))
+
+	for i, ind := range src {
+		dst[i] = Individual{
+			Genes:   copyGenes(ind.Genes),
+			Fitness: ind.Fitness,
+		}
 	}
+
+	return dst
 }
